@@ -91,18 +91,22 @@ The other tools in `planner/`:
 | `make_idents.py`, `make_upnext.py`, `make_open.py`, `make_controls.py` | station idents, "up next" bumpers, the opening, the controls card |
 | `finish.py` | writes all channel files in one go |
 
-## Controls (GameCube controller)
+## Controls
 
-| button | does |
-|---|---|
-| L / R | channel down / up |
-| L + R | start this programme again |
-| D-pad left / right | tap = skip, hold = scan |
-| C-stick left / right | smooth scan; push = speed |
-| Z | skip the break |
-| A / B | pause / show the bar |
-| X / Y | volume down / up |
-| START | the WiiStation 42 menu (back to TV, guide, media menu, exit) |
+| does | GameCube controller | Wii Remote |
+|---|---|---|
+| channel up / down | R / L | D-pad up / down |
+| start this programme again | L + R | hold B, press 2 |
+| skip the break (during a break) | Z | 2 |
+| skip / scan (tap / hold) | D-pad left / right | D-pad left / right |
+| smooth scan; push = speed | C-stick left / right | - |
+| pause | A | A |
+| show the bar | B | 1 |
+| volume down / up | X / Y | - / + |
+| the WiiStation 42 menu (back to TV, guide, media menu, exit) | START | HOME |
+
+In the WiiStation 42 menu: D-pad up / down, A to choose, B to go back (both controllers).
+Outside TV mode (the normal WiiMC player), the Wii Remote's D-pad up / down and 2 do what they do in WiiMC.
 
 ## A Wii Menu channel
 

@@ -117,14 +117,23 @@ edit('#include "menu.h"', '#include "menu.h"\n#include "tv.h"', "include tv.h")
 # front of it and the chain stays: channel, then c-stick, then d-pad.
 # Z is also the key that resizes the picture, and that branch sits earlier in
 # the chain, so the skip has to go in front of it. It only acts during a break.
+# The Wii Remote gets the same keys: 2 skips the break (WiiMC's 2 is the DVD
+# menu, which a file has not got), and B held + 2 starts the programme again
+# (B is already WiiMC's "hold to change" key, so one press cannot restart a show).
 edit("\t\telse if (userInput[0].wpad->btns_h & WPAD_BUTTON_B || held & PAD_TRIGGER_Z)",
-     "\t\telse if((down & PAD_TRIGGER_Z) && TVInBreak())\t// Z: skip the break\n"
+     "\t\telse if(((down & PAD_TRIGGER_Z) || (userInput[0].wpad->btns_d & WPAD_BUTTON_2)) &&\n"
+     "\t\t\tTVInBreak())\t// Z or 2: skip the break\n"
      "\t\t{\n"
      "\t\t\tif(TVSkipBreak())\n"
      "\t\t\t\twiiNextFile();\n"
      "\t\t}\n"
+     "\t\telse if(TVActive() && (userInput[0].wpad->btns_h & WPAD_BUTTON_B) &&\n"
+     "\t\t\t(userInput[0].wpad->btns_d & WPAD_BUTTON_2))\t// B + 2: this programme again\n"
+     "\t\t{\n"
+     "\t\t\twiiSeekPos(0);\n"
+     "\t\t}\n"
      "\t\telse if (userInput[0].wpad->btns_h & WPAD_BUTTON_B || held & PAD_TRIGGER_Z)",
-     "Z skips the break")
+     "Z or 2 skips the break, B + 2 starts the programme again")
 
 edit("\t\telse if(cstick > SCAN_DEAD || cstick < -SCAN_DEAD)",
      "\t\telse if((down & (PAD_TRIGGER_L | PAD_TRIGGER_R)) &&\n"
@@ -146,12 +155,14 @@ edit("\t\telse if(cstick > SCAN_DEAD || cstick < -SCAN_DEAD)",
      "\t\t\t\t\twiiNextFile();\n"
      "\t\t\t}\n"
      "\t\t}\n"
-     "\t\telse if(down & PAD_TRIGGER_R)\t// WiiStation 42: one channel up\n"
+     "\t\telse if((down & PAD_TRIGGER_R) ||\t// WiiStation 42: one channel up\n"
+     "\t\t\t(TVActive() && (userInput[0].wpad->btns_d & WPAD_BUTTON_UP)))\t// Wii Remote: d-pad up\n"
      "\t\t{\n"
      "\t\t\tif(TVChannelStep(1))\n"
      "\t\t\t\twiiNextFile();\n"
      "\t\t}\n"
-     "\t\telse if(down & PAD_TRIGGER_L)\t// one channel down\n"
+     "\t\telse if((down & PAD_TRIGGER_L) ||\t// one channel down\n"
+     "\t\t\t(TVActive() && (userInput[0].wpad->btns_d & WPAD_BUTTON_DOWN)))\t// Wii Remote: d-pad down\n"
      "\t\t{\n"
      "\t\t\tif(TVChannelStep(-1))\n"
      "\t\t\t\twiiNextFile();\n"
