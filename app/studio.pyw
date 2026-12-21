@@ -57,6 +57,10 @@ EXTRA_TOOLS = [
     ("Station idents", "make_idents.py", "Short station clips for the breaks (needs the card)."),
     ("\"Up next\" bumpers", "make_upnext.py", "Bumpers that name the next show (needs the card)."),
 ]
+LANGS = {"eng": "English", "en": "English", "jpn": "Japanese", "ja": "Japanese", "spa": "Spanish",
+         "es": "Spanish", "fre": "French", "fra": "French", "fr": "French", "ger": "German", "deu": "German",
+         "ita": "Italian", "por": "Portuguese", "kor": "Korean", "chi": "Chinese", "zho": "Chinese",
+         "und": "Unknown language"}
 RESERVED = {0: "the guide", 2: "the old guide", 4: "the weather", 9: "the controls"}
 COMMERCIALS = "_breaks"          # the folder every station takes its commercials from
 VIDEO_EXTS = ("*.mp4 *.mkv *.avi *.mov *.m4v *.wmv *.mpg *.mpeg *.ts *.webm *.flv *.vob")
@@ -491,13 +495,15 @@ class Studio(tk.Tk):
         if not self.ch_list.size():
             self.ch_list.insert("end", "  (no channels yet: press New channel)")
 
-    def add_videos(self, folder, target=None):
+    def add_videos(self, folder, target=None, paths=None):
         if target is None:
             target = self.show_name.get().strip()
             if not target or any(c in target for c in '\\/:*?"<>|') or target.startswith("_"):
                 messagebox.showerror("Show name", "Type the show's name first (no \\ / : * ? \" < > |).")
                 return
-        if folder:
+        if paths:
+            pass                              # given on the command line (--add-show)
+        elif folder:
             p = filedialog.askdirectory(title="Folder with the videos")
             paths = [p] if p else []
         else:
@@ -505,9 +511,69 @@ class Studio(tk.Tk):
         if not paths:
             return
         out = os.path.join(self.s["videos"], target)
-        self.run([os.path.join(PLANNER, "convert.py"), out] + paths, PLANNER,
+        choice = self.choose_tracks(paths, target)
+        if choice is None:
+            return                            # Cancel in the track chooser
+        self.run([os.path.join(PLANNER, "convert.py")] + choice + [out] + paths, PLANNER,
                  "convert into %s (this can take a while: about real time / 5 on a fast PC)" % out,
                  lambda c: self.refresh_library())
+
+    def choose_tracks(self, paths, show):
+        """Reads the first video's audio and subtitle tracks and lets you choose: the dub or the
+        original audio, and which subtitles to burn into the picture (or none). Returns the
+        convert.py options, [] when the file has nothing to choose, or None for Cancel."""
+        sys.path.insert(0, PLANNER)
+        import convert
+        first = next(convert.sources(paths), None)
+        if not first:
+            return []
+        audio, subs = convert.list_tracks(first)
+        text_subs = [s for s in subs if s[2] in convert.TEXT_SUBS]
+        if len(audio) <= 1 and not text_subs:
+            return []
+        name = lambda lang, title: "%s%s" % (LANGS.get(lang, lang), "  -  " + title if title else "")
+        a_items = [(lang, name(lang, title)) for lang, title in audio]
+        s_items = [("auto", "Automatic: English subtitles only if the audio is not English"),
+                   ("none", "None: no subtitles")] + \
+                  [((lang, title), name(lang, title)) for lang, title, _ in text_subs]
+        dlg = tk.Toplevel(self)
+        dlg.title("Audio and subtitles")
+        dlg.transient(self)
+        dlg.grab_set()
+        fr = ttk.Frame(dlg, padding=14)
+        fr.pack(fill="both")
+        ttk.Label(fr, text=show, style="Head.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
+        ttk.Label(fr, text="Tracks in %s (the same choice is used for every episode):" % os.path.basename(first),
+                  style="Small.TLabel", wraplength=560).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        ttk.Label(fr, text="Audio (dub or original)").grid(row=2, column=0, sticky="w")
+        av = tk.StringVar(value=next((n for l, n in a_items if l in ("eng", "en")), a_items[0][1] if a_items else ""))
+        ttk.Combobox(fr, textvariable=av, values=[n for _, n in a_items], state="readonly", width=60).grid(row=2, column=1, pady=4)
+        ttk.Label(fr, text="Subtitles (burned into the picture)").grid(row=3, column=0, sticky="w")
+        sv = tk.StringVar(value=s_items[0][1])
+        ttk.Combobox(fr, textvariable=sv, values=[n for _, n in s_items], state="readonly", width=60).grid(row=3, column=1, pady=4)
+        ttk.Label(fr, text="The Wii cannot turn subtitles on and off, so they become part of the picture. "
+                  "To change your mind later, add the show again with another choice.",
+                  style="Small.TLabel", wraplength=560).grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        result = {"v": None}
+
+        def ok():
+            opts = []
+            alang = next((l for l, n in a_items if n == av.get()), None)
+            if alang:
+                opts += ["--audio", alang]
+            key = next((k for k, n in s_items if n == sv.get()), "auto")
+            if key in ("auto", "none"):
+                opts += ["--subs", key]
+            else:
+                opts += ["--subs", key[0]] + (["--subs-title", key[1]] if key[1] else [])
+            result["v"] = opts
+            dlg.destroy()
+        row = ttk.Frame(fr)
+        row.grid(row=5, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        ttk.Button(row, text="Cancel", command=dlg.destroy).pack(side="right")
+        ttk.Button(row, text="Convert", command=ok).pack(side="right", padx=6)
+        self.wait_window(dlg)
+        return result["v"]
 
     # --- channels (station files)
     def station_files(self):
@@ -977,6 +1043,10 @@ if __name__ == "__main__":
         for i in range(app.tabs.index("end")):
             if app.tabs.tab(i, "text").strip().lower() == want:
                 app.tabs.select(i)
+    if "--add-show" in sys.argv:       # --add-show "Name" <folder or file>: step 1 without the dialogs
+        i = sys.argv.index("--add-show")
+        app.show_name.set(sys.argv[i + 1])
+        app.after(400, lambda: app.add_videos(True, paths=[sys.argv[i + 2]]))
     if "--new-channel" in sys.argv:    # opens the channel editor at once (also for screenshots)
         app.after(400, lambda: app.edit_channel(new=True))
     app.mainloop()
