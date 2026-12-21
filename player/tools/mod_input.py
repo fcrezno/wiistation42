@@ -286,13 +286,13 @@ edit("\t\t\t\tWiiSettings.volume++;\n\t\t\t\tif(WiiSettings.volume > 100) WiiSet
      "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();",
      "\t\t\t\tWiiSettings.volume++;\n\t\t\t\tif(WiiSettings.volume > 100) WiiSettings.volume = 100;\n"
      "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();\n"
-     "\t\t\t\ttvMuted = false;\n\t\t\t\tTVOsdVolume(WiiSettings.volume, false);",
+     "\t\t\t\tif(tvMuted)\n\t\t\t\t{\n\t\t\t\t\ttvMuted = false;\n\t\t\t\t\twiiMute();\t// a volume key unmutes\n\t\t\t\t}\n\t\t\t\tTVOsdVolume(WiiSettings.volume, false);",
      "volume up shows the TV volume bar")
 edit("\t\t\t\tWiiSettings.volume--;\n\t\t\t\tif(WiiSettings.volume < 0) WiiSettings.volume = 0;\n"
      "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();",
      "\t\t\t\tWiiSettings.volume--;\n\t\t\t\tif(WiiSettings.volume < 0) WiiSettings.volume = 0;\n"
      "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();\n"
-     "\t\t\t\ttvMuted = false;\n\t\t\t\tTVOsdVolume(WiiSettings.volume, false);",
+     "\t\t\t\tif(tvMuted)\n\t\t\t\t{\n\t\t\t\t\ttvMuted = false;\n\t\t\t\t\twiiMute();\t// a volume key unmutes\n\t\t\t\t}\n\t\t\t\tTVOsdVolume(WiiSettings.volume, false);",
      "volume down shows the TV volume bar")
 
 # Mute: - and + together (Wii Remote), X and Y together (GameCube). While both are held
@@ -308,7 +308,7 @@ edit("\t\telse if(userInput[0].wpad->btns_h & WPAD_BUTTON_PLUS || held & PAD_BUT
      "\t\t\t\t(down & (PAD_BUTTON_X | PAD_BUTTON_Y)))\n"
      "\t\t\t{\n"
      "\t\t\t\ttvMuted = !tvMuted;\n"
-     "\t\t\t\twiiSetVolume(tvMuted ? 0 : WiiSettings.volume);\n"
+     "\t\t\t\twiiMute();\t// MPlayer's own mute: volume 0 stalled the picture in a test\n"
      "\t\t\t\tTVOsdVolume(WiiSettings.volume, tvMuted);\n"
      "\t\t\t}\n"
      "\t\t}\n"
