@@ -83,8 +83,8 @@ void TVOsdRequest(const char *n, const char *channel, const char *t, const char 
 }
 
 // The station menu. The pad thread moves it; the drawing thread only reads it.
-#define MENU_ITEMS	4
-static const char *menuText[MENU_ITEMS] = { "Back to TV", "Guide", "Media menu", "Exit" };
+#define MENU_ITEMS	5
+static const char *menuText[MENU_ITEMS] = { "Back to TV", "Guide", "Media menu", "Switch audio", "Exit" };
 static volatile bool menuOpen = false;
 static volatile int menuSel = 0;
 static volatile int menuChoice = TVMENU_NONE;

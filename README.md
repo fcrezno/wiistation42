@@ -103,6 +103,7 @@ The other tools in `planner/`:
 | pause | A | A |
 | show the bar | B | 1 |
 | volume down / up | X / Y | - / + |
+| switch audio: dub / original (a video with 2 audio tracks) | D-pad down, or START menu | HOME menu: Switch audio |
 | the WiiStation 42 menu (back to TV, guide, media menu, exit) | START | HOME |
 
 In the WiiStation 42 menu: D-pad up / down, A to choose, B to go back (both controllers).
