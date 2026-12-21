@@ -79,10 +79,27 @@ def fetch():
     point = get(f"https://api.weather.gov/points/{PLACE[0]},{PLACE[1]}")["properties"]
     city = point["relativeLocation"]["properties"]
     periods = get(point["forecast"])["properties"]["periods"]
+    # A station now and then sends a reading with no temperature (Central Park did, Dec 21 2026).
+    # Then the next nearest stations are tried, in the weather service's own order.
+    stations = [STATION]
     try:
-        now = get(f"https://api.weather.gov/stations/{STATION}/observations/latest")["properties"]
+        stations += [f["properties"]["stationIdentifier"]
+                     for f in get(point["observationStations"])["features"][:6]]
     except Exception:
-        now = {}
+        pass
+    now = {}
+    for sid in dict.fromkeys(stations):
+        try:
+            obs = get(f"https://api.weather.gov/stations/{sid}/observations/latest")["properties"]
+        except Exception:
+            continue
+        if not now:
+            now = obs                       # something, even without a temperature
+        if (obs.get("temperature") or {}).get("value") is not None:
+            now = obs
+            if sid != STATION:
+                print(f"{STATION} sent no temperature; using {sid}")
+            break
     return {
         "place": f"{city['city']}, {city['state']}",
         "now": now,
@@ -160,8 +177,8 @@ def page_next(data, start, count, subtitle):
 
 def main():
     data = fetch()
-    card = None
-    for letter in "DEFGHIJKLMNOPQRSTUVWXYZ":
+    card = os.environ.get("WS42_CARD")          # the drive chosen in Studio, else the first one found
+    for letter in ("" if card else "DEFGHIJKLMNOPQRSTUVWXYZ"):
         root = letter + ":" + chr(92)
         if all(os.path.isdir(os.path.join(root, d)) for d in ("apps", "videos", "wiistation42")):
             card = root
@@ -216,7 +233,7 @@ def main():
         t = 0
         while t < 86400:
             lines.append(f"{day} {t//3600:02d}:{t%3600//60:02d}:{t%60:02d} {length} "
-                         f"sd1:/videos/_weather/weather.avi")
+                         f"{os.environ.get('WS42_WII_DEVICE', 'sd1')}:/videos/_weather/weather.avi")
             t += length
     text = "\n".join(lines) + "\n"
     for target in (os.path.join(HERE, "channel4.txt"),

@@ -21,8 +21,8 @@ def copy_videos(src, card):
     for dirpath, _, files in os.walk(src):
         rel = os.path.relpath(dirpath, src)
         for f in files:
-            if f.endswith(".part.avi"):
-                continue                      # a conversion that has not finished
+            if f.endswith(".part.avi") or not f.lower().endswith((".avi", ".mp4", ".mkv")):
+                continue                      # an unfinished conversion, or not a video (logs ...)
             s = os.path.join(dirpath, f)
             d = os.path.normpath(os.path.join(dst_root, rel, f))
             if os.path.exists(d) and os.path.getsize(d) == os.path.getsize(s):
