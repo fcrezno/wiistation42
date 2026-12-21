@@ -83,8 +83,8 @@ void TVOsdRequest(const char *n, const char *channel, const char *t, const char 
 }
 
 // The station menu. The pad thread moves it; the drawing thread only reads it.
-#define MENU_ITEMS	5
-static const char *menuText[MENU_ITEMS] = { "Back to TV", "Guide", "Media menu", "Switch audio", "Exit" };
+#define MENU_ITEMS	6
+static const char *menuText[MENU_ITEMS] = { "Back to TV", "Guide", "Media menu", "Switch audio", "Controls", "Exit" };
 static volatile bool menuOpen = false;
 static volatile int menuSel = 0;
 static volatile int menuChoice = TVMENU_NONE;
@@ -192,9 +192,49 @@ static bool bannerUp()
 
 static bool staticUp();
 
+// The volume bar and the button hints: asked for on the pad thread, drawn here.
+#define VOL_MS		2000
+#define HINT_MS		7000
+static volatile int volLevel = 0;
+static volatile bool volMuted = false;
+static volatile u64 volAt = 0;
+static volatile u64 hintAt = 0;
+static volatile bool hintGC = false;
+
+void TVOsdVolume(int level, bool muted)
+{
+	volLevel = level < 0 ? 0 : (level > 100 ? 100 : level);
+	volMuted = muted;
+	volAt = gettime();
+}
+
+void TVOsdBannerAgain()
+{
+	if(reqNumber[0])
+		shownAt = gettime();
+}
+
+void TVOsdHints(bool gamecube)
+{
+	hintGC = gamecube;
+	hintAt = gettime();
+}
+
+static bool volumeUp()
+{
+	u64 at = volAt;
+	return at != 0 && diff_msec(at, gettime()) < VOL_MS;
+}
+
+static bool hintsUp()
+{
+	u64 at = hintAt;
+	return at != 0 && diff_msec(at, gettime()) < HINT_MS;
+}
+
 bool TVOsdActive()
 {
-	return menuOpen || bannerUp() || staticUp();
+	return menuOpen || bannerUp() || staticUp() || volumeUp() || hintsUp();
 }
 
 void TVOsdSetBarWanted(bool wanted)
@@ -489,6 +529,95 @@ static bool staticUp()
 	return staticWanted || staticAt != 0;
 }
 
+static u8 fadeAlpha(u64 at, int total, int fade)
+{
+	int ms = diff_msec(at, gettime());
+	return ms > total - fade ? (u8)((total - ms) * 255 / fade) : 255;
+}
+
+// The volume, the way an old TV showed it: a word, a row of blocks, the number.
+// It sits above the info bar, so the two can be on screen together.
+#define VOL_SEGS	20
+static TEX osdVolWord, osdVolNum;
+static int volBuiltLevel = -1;
+static bool volBuiltMuted = false;
+
+static void drawVolume()
+{
+	int level = volLevel;
+	bool muted = volMuted;
+	if(level != volBuiltLevel || muted != volBuiltMuted || !osdVolWord.data)
+	{
+		volBuiltLevel = level;
+		volBuiltMuted = muted;
+		freeTex(&osdVolWord);
+		freeTex(&osdVolNum);
+		osdVolWord = makeText(muted ? "MUTE" : "VOLUME", TEXT_SCALE,
+			muted ? (GXColor){ 240, 90, 80, 255 } : (GXColor){ 255, 200, 80, 255 });
+		char n[8];
+		snprintf(n, sizeof(n), "%d", level);
+		osdVolNum = makeText(n, TEXT_SCALE, (GXColor){ 240, 244, 252, 255 });
+	}
+	u8 alpha = fadeAlpha(volAt, VOL_MS, 400);
+	int segW = 14, gap = 4, rowW = VOL_SEGS * (segW + gap) - gap;
+	int w = rowW + 36, h = 10 + LINE_H + 6 + 22 + 14;
+	int x = (screenwidth - w) / 2;
+	int y = screenheight - 36 - (8 + 3 * LINE_H + 8) - 16 - h;	// just above the info bar
+	Menu_DrawRectangle(x, y, w, h, (GXColor){ 16, 24, 56, (u8)(alpha * 7 / 8) }, 1);
+	Menu_DrawRectangle(x, y, w, 3, (GXColor){ 90, 140, 220, alpha }, 1);
+	drawTex(&osdVolWord, x + 18, y + 8, alpha);
+	drawTex(&osdVolNum, x + w - 18 - osdVolNum.w, y + 8, alpha);
+	int lit = muted ? 0 : (level * VOL_SEGS + 99) / 100;		// any sound at all lights one block
+	for(int i = 0; i < VOL_SEGS; i++)
+		Menu_DrawRectangle(x + 18 + i * (segW + gap), y + 10 + LINE_H + 6, segW, 22,
+			i < lit ? (GXColor){ 80, 235, 90, alpha } : (GXColor){ 40, 52, 90, alpha }, 1);
+}
+
+// The buttons, shown when the station starts and when the menu opens: a short
+// table, keys in gold on the left, what they do in white.
+#define HINT_ROWS	5
+static const char *hintWii[HINT_ROWS][2] = {
+	{ "Up / Down", "channel" }, { "- / +", "volume  (both: mute)" }, { "2", "last channel / skip ad" },
+	{ "1", "what is on" }, { "HOME", "menu" } };
+static const char *hintCube[HINT_ROWS][2] = {
+	{ "R / L", "channel" }, { "X / Y", "volume  (both: mute)" }, { "Z", "skip ad" },
+	{ "B", "what is on" }, { "START", "menu" } };
+static TEX osdHintKey[HINT_ROWS], osdHintDo[HINT_ROWS];
+static int hintBuilt = -1;			// 0 Wii Remote, 1 GameCube
+
+static void drawHints()
+{
+	int which = hintGC ? 1 : 0;
+	if(which != hintBuilt)
+	{
+		hintBuilt = which;
+		for(int i = 0; i < HINT_ROWS; i++)
+		{
+			freeTex(&osdHintKey[i]);
+			freeTex(&osdHintDo[i]);
+			const char *(*rows)[2] = which ? hintCube : hintWii;
+			osdHintKey[i] = makeText(rows[i][0], TEXT_SCALE, (GXColor){ 255, 200, 80, 255 });
+			osdHintDo[i] = makeText(rows[i][1], TEXT_SCALE, (GXColor){ 240, 244, 252, 255 });
+		}
+	}
+	u8 alpha = fadeAlpha(hintAt, HINT_MS, 600);
+	int keyW = 0, doW = 0;
+	for(int i = 0; i < HINT_ROWS; i++)
+	{
+		if(osdHintKey[i].w > keyW) keyW = osdHintKey[i].w;
+		if(osdHintDo[i].w > doW) doW = osdHintDo[i].w;
+	}
+	int w = 18 + keyW + 24 + doW + 18, h = 10 + HINT_ROWS * LINE_H + 8;
+	int x = 40, y = 34;				// top left; the channel number is top right
+	Menu_DrawRectangle(x, y, w, h, (GXColor){ 16, 24, 56, (u8)(alpha * 7 / 8) }, 1);
+	Menu_DrawRectangle(x, y, w, 3, (GXColor){ 90, 140, 220, alpha }, 1);
+	for(int i = 0; i < HINT_ROWS; i++)
+	{
+		drawTex(&osdHintKey[i], x + 18, y + 8 + i * LINE_H, alpha);
+		drawTex(&osdHintDo[i], x + 18 + keyW + 24, y + 8 + i * LINE_H, alpha);
+	}
+}
+
 static void drawBanner();
 
 void TVOsdDraw()
@@ -509,6 +638,10 @@ void TVOsdDraw()
 
 	if(bannerUp())
 		drawBanner();
+	if(volumeUp())
+		drawVolume();
+	if(hintsUp() && !menuOpen)
+		drawHints();		// under the menu it would be covered
 	if(menuOpen)
 		drawMenu();
 }

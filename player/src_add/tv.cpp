@@ -48,6 +48,7 @@ static char channelFile[TV_CHANNELS_MAX][512];
 static int channelCount = 0;
 static int channelNow = 0;
 static int channelWanted = -1;	// a button asked for this channel, not loaded yet
+static int channelPrev = -1;	// the channel on before the last change (the remote's "Last" button)
 static volatile bool skipWanted = false;	// the Z button asked to skip the break
 static volatile bool lastWasBreak = false;	// what is on air now, for the buttons
 static void takeWantedSkip();	// defined below, used by TVNextProgram
@@ -328,9 +329,16 @@ static void takeWantedChannel()
 	channelWanted = -1;
 	if(want != channelNow && TVLoad(channelFile[want]) > 0)
 	{
+		channelPrev = channelNow;
 		channelNow = want;
 		justSwitched = true;
 	}
+}
+
+// Back to the channel that was on before the last change. Only a note, like TVChannelTo.
+bool TVChannelLast()
+{
+	return channelPrev >= 0 && TVChannelTo(channelPrev);
 }
 
 // The clock of the Wii, as day of the week and seconds after midnight.

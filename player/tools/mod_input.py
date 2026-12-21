@@ -257,5 +257,116 @@ edit("\tif(userInput[0].wpad->btns_d & WPAD_BUTTON_1 || down & PAD_BUTTON_B || u
      "\t\tosdLevel ^= 1;",
      "START opens the station menu")
 
+# ---- TV controls that feel like a game: you always see or feel what a button did ----
+
+# A short rumble tick on a channel change (Wii Remote and GameCube controller), off
+# again after 70 ms. WiiMC's own RequestRumble waits 10 s between rumbles, too slow
+# for channel surfing, so this has its own timer. It follows the Wii's rumble setting.
+edit("void MPlayerInput()\n{\n",
+     "static u64 tvTickAt = 0;\n"
+     "static void tvTick()\n"
+     "{\n"
+     "\tif(CONF_GetPadMotorMode() == 0 || !WiiSettings.rumble)\n"
+     "\t\treturn;\n"
+     "\tWPAD_Rumble(0, 1);\n"
+     "\tPAD_ControlMotor(0, PAD_MOTOR_RUMBLE);\n"
+     "\ttvTickAt = gettime();\n"
+     "}\n\n"
+     "void MPlayerInput()\n{\n"
+     "\tif(tvTickAt && diff_msec(tvTickAt, gettime()) > 70)\n"
+     "\t{\n"
+     "\t\tWPAD_Rumble(0, 0);\n"
+     "\t\tPAD_ControlMotor(0, PAD_MOTOR_STOP);\n"
+     "\t\ttvTickAt = 0;\n"
+     "\t}\n",
+     "rumble tick")
+
+# The volume, shown TV style (WiiMC's own bar is part of the hidden seek bar).
+edit("\t\t\t\tWiiSettings.volume++;\n\t\t\t\tif(WiiSettings.volume > 100) WiiSettings.volume = 100;\n"
+     "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();",
+     "\t\t\t\tWiiSettings.volume++;\n\t\t\t\tif(WiiSettings.volume > 100) WiiSettings.volume = 100;\n"
+     "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();\n"
+     "\t\t\t\ttvMuted = false;\n\t\t\t\tTVOsdVolume(WiiSettings.volume, false);",
+     "volume up shows the TV volume bar")
+edit("\t\t\t\tWiiSettings.volume--;\n\t\t\t\tif(WiiSettings.volume < 0) WiiSettings.volume = 0;\n"
+     "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();",
+     "\t\t\t\tWiiSettings.volume--;\n\t\t\t\tif(WiiSettings.volume < 0) WiiSettings.volume = 0;\n"
+     "\t\t\t\twiiSetVolume(WiiSettings.volume);\n\t\t\t\tvolumeUpdated = true;\n\t\t\t\tShowVideoVolumeLevelBar();\n"
+     "\t\t\t\ttvMuted = false;\n\t\t\t\tTVOsdVolume(WiiSettings.volume, false);",
+     "volume down shows the TV volume bar")
+
+# Mute: - and + together (Wii Remote), X and Y together (GameCube). While both are held
+# nothing else happens, so the volume does not creep. Any volume press unmutes.
+edit("static u64 scanprev = 0;",
+     "static u64 scanprev = 0;\nstatic bool tvMuted = false;",
+     "add tvMuted")
+edit("\t\telse if(userInput[0].wpad->btns_h & WPAD_BUTTON_PLUS || held & PAD_BUTTON_Y ||",
+     "\t\telse if(((userInput[0].wpad->btns_h & WPAD_BUTTON_PLUS) && (userInput[0].wpad->btns_h & WPAD_BUTTON_MINUS)) ||\n"
+     "\t\t\t((held & PAD_BUTTON_X) && (held & PAD_BUTTON_Y)))\t// both volume keys: mute\n"
+     "\t\t{\n"
+     "\t\t\tif((userInput[0].wpad->btns_d & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) ||\n"
+     "\t\t\t\t(down & (PAD_BUTTON_X | PAD_BUTTON_Y)))\n"
+     "\t\t\t{\n"
+     "\t\t\t\ttvMuted = !tvMuted;\n"
+     "\t\t\t\twiiSetVolume(tvMuted ? 0 : WiiSettings.volume);\n"
+     "\t\t\t\tTVOsdVolume(WiiSettings.volume, tvMuted);\n"
+     "\t\t\t}\n"
+     "\t\t}\n"
+     "\t\telse if(userInput[0].wpad->btns_h & WPAD_BUTTON_PLUS || held & PAD_BUTTON_Y ||",
+     "mute with both volume keys")
+
+# 2 outside a break: back to the last channel (a remote's "Last" button). It goes after
+# "B + 2" (start again), which goes after "2 in a break" (skip the break).
+edit("\t\t\twiiSeekPos(0);\n\t\t}\n\t\telse if (userInput[0].wpad->btns_h & WPAD_BUTTON_B || held & PAD_TRIGGER_Z)",
+     "\t\t\twiiSeekPos(0);\n\t\t}\n"
+     "\t\telse if(TVActive() && (userInput[0].wpad->btns_d & WPAD_BUTTON_2))\t// 2: the last channel\n"
+     "\t\t{\n"
+     "\t\t\tif(TVChannelLast())\n"
+     "\t\t\t{\n"
+     "\t\t\t\ttvTick();\n"
+     "\t\t\t\twiiNextFile();\n"
+     "\t\t\t}\n"
+     "\t\t}\n"
+     "\t\telse if (userInput[0].wpad->btns_h & WPAD_BUTTON_B || held & PAD_TRIGGER_Z)",
+     "2 goes back to the last channel")
+
+# the rumble tick on every channel change
+for d in ("1", "-1"):
+    edit("\t\t\tif(TVChannelStep(%s))\n\t\t\t\twiiNextFile();\n\t\t}\n\t\telse if" % d,
+         "\t\t\tif(TVChannelStep(%s))\n\t\t\t{\n\t\t\t\ttvTick();\n\t\t\t\twiiNextFile();\n\t\t\t}\n\t\t}\n\t\telse if" % d,
+         "rumble on channel step %s" % d)
+
+# 1 (Wii Remote) / B (GameCube) in TV mode: "what is on", the channel banner, instead
+# of WiiMC's seek bar, which would stay on screen until pressed again.
+edit("\tif(userInput[0].wpad->btns_d & WPAD_BUTTON_1 || down & PAD_BUTTON_B || userInput[0].cpad.data.down & CTR_BUTTON_B) {\n"
+     "\t\tosdLevel ^= 1;",
+     "\tif((userInput[0].wpad->btns_d & WPAD_BUTTON_1 || down & PAD_BUTTON_B || userInput[0].cpad.data.down & CTR_BUTTON_B)\n"
+     "\t\t&& TVActive()) {\n"
+     "\t\tTVOsdBannerAgain();\t// WiiStation 42: what is on\n"
+     "\t} else if(userInput[0].wpad->btns_d & WPAD_BUTTON_1 || down & PAD_BUTTON_B || userInput[0].cpad.data.down & CTR_BUTTON_B) {\n"
+     "\t\tosdLevel ^= 1;",
+     "1 / B show what is on")
+
+# The button hints: once when the station starts (for the Wii Remote), and from the
+# menu's "Controls" for whichever controller opened the menu.
+edit("\tbool tvStart =(userInput[0].wpad->btns_d & WPAD_BUTTON_HOME) || (down & PAD_BUTTON_START) ||",
+     "\tstatic bool tvHinted = false, tvMenuByCube = false;\n"
+     "\tif(!tvHinted && TVActive())\n"
+     "\t{\n"
+     "\t\ttvHinted = true;\n"
+     "\t\tTVOsdHints(false);\n"
+     "\t}\n"
+     "\tif(down & PAD_BUTTON_START)\n"
+     "\t\ttvMenuByCube = true;\n"
+     "\telse if(userInput[0].wpad->btns_d & WPAD_BUTTON_HOME)\n"
+     "\t\ttvMenuByCube = false;\n"
+     "\tbool tvStart =(userInput[0].wpad->btns_d & WPAD_BUTTON_HOME) || (down & PAD_BUTTON_START) ||",
+     "hints when the station starts")
+edit("\t\telse if(tvChoice == TVMENU_AUDIO)",
+     "\t\telse if(tvChoice == TVMENU_HELP)\t// the buttons, for the controller that opened the menu\n"
+     "\t\t\tTVOsdHints(tvMenuByCube);\n"
+     "\t\telse if(tvChoice == TVMENU_AUDIO)",
+     "menu: Controls")
+
 open(path, "w", encoding="utf-8", newline="").write(text)
 print("written:", path)

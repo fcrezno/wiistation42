@@ -35,8 +35,19 @@ void TVOsdDraw();
 void TVOsdSetBooting(bool on);
 bool TVOsdBooting();
 
+// Pad thread: the volume changed (0-100) or was muted. A TV-style bar shows for a
+// moment, because WiiMC's own volume bar is part of the seek bar, hidden in TV mode.
+void TVOsdVolume(int level, bool muted);
+
+// Pad thread: show the button hints for a few seconds, for the Wii Remote or the
+// GameCube controller (whichever the viewer is holding).
+void TVOsdHints(bool gamecube);
+
+// Pad thread: the channel banner again ("what is on"), without changing anything.
+void TVOsdBannerAgain();
+
 // The station menu, opened with START while watching.
-enum { TVMENU_NONE = -1, TVMENU_TV, TVMENU_GUIDE, TVMENU_MEDIA, TVMENU_AUDIO, TVMENU_EXIT };
+enum { TVMENU_NONE = -1, TVMENU_TV, TVMENU_GUIDE, TVMENU_MEDIA, TVMENU_AUDIO, TVMENU_HELP, TVMENU_EXIT };
 
 // Pad thread: gives the menu this pass's buttons. True when the menu used
 // them (it was open, or START opened it), so nothing else acts on them.

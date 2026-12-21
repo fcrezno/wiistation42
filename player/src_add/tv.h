@@ -41,6 +41,9 @@ int TVGuideChannel();
 // Goes straight to one channel. False when it is already on.
 bool TVChannelTo(int index);
 
+// Back to the channel that was on before the last change (a remote's "Last"). True when it asked.
+bool TVChannelLast();
+
 // True when the card has selftest.txt: a test run changes channel by itself.
 bool TVSelfTest();
 

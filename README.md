@@ -132,15 +132,17 @@ The other tools in `planner/`:
 | channel up / down | R / L | D-pad up / down |
 | start this programme again | L + R | hold B, press 2 |
 | skip the break (during a break) | Z | 2 |
+| back to the last channel | - | 2 (outside a break) |
 | skip / scan (tap / hold) | D-pad left / right | D-pad left / right |
 | smooth scan; push = speed | C-stick left / right | - |
 | pause | A | A |
-| show the bar | B | 1 |
-| volume down / up | X / Y | - / + |
+| what is on (the channel banner) | B | 1 |
+| volume down / up (a volume bar shows) | X / Y | - / + |
+| mute / unmute | X and Y together | - and + together |
 | switch audio: dub / original (a video with 2 audio tracks) | D-pad down, or START menu | HOME menu: Switch audio |
 | the WiiStation 42 menu (back to TV, guide, media menu, exit) | START | HOME |
 
-In the WiiStation 42 menu: D-pad up / down, A to choose, B to go back (both controllers).
+In the WiiStation 42 menu: D-pad up / down, A to choose, B to go back (both controllers). Its **Controls** item shows these buttons on screen; they also show once when the station starts. A channel change gives a short rumble (if rumble is on in the Wii settings).
 Outside TV mode (the normal WiiMC player), the Wii Remote's D-pad up / down and 2 do what they do in WiiMC.
 
 ## A Wii Menu channel

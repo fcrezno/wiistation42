@@ -25,10 +25,10 @@ CONTROLS (Wii Remote)
 D-pad up / down - channel up / down
 D-pad left / right - tap to skip, hold to scan
 Hold B, press 2 - start this programme again
-2 - skip the break (only while a break is playing)
+2 - skip the break (during a break), else back to the last channel
 A - pause
-1 - show the bar
-- / + - volume down / up
+1 - what is on
+- / + - volume down / up (both together: mute)
 HOME - the WiiStation 42 menu (Switch audio: dub / original language)
 
 CHANNELS
