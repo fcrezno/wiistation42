@@ -25,6 +25,9 @@ STRIP = [(0,0,192),(17,17,17),(192,0,192),(17,17,17),(0,192,192),(17,17,17),(192
 
 
 def card():
+    chosen = os.environ.get("WS42_CARD")      # the card chosen in Studio
+    if chosen and os.path.isdir(chosen):
+        return chosen
     for letter in "DEFGHIJKLMNOPQRSTUVWXYZ":
         root = letter + ":" + chr(92)
         if all(os.path.isdir(os.path.join(root, d)) for d in ("apps", "videos", "wiistation42")):

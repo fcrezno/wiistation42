@@ -16,3 +16,4 @@ __pycache__/
 *.pyc
 *.dol
 *.elf
+app/settings.json

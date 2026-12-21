@@ -25,6 +25,9 @@ BARS = [(192,192,192),(192,192,0),(0,192,192),(0,192,0),(192,0,192),(192,0,0),(0
 
 def card(dir):
     """The Wii card: apps, videos and wiistation42 all on the same drive."""
+    chosen = os.environ.get("WS42_CARD")      # the card chosen in Studio
+    if chosen and os.path.isdir(chosen):
+        return chosen
     for letter in "DEFGHIJKLMNOPQRSTUVWXYZ":
         root = letter + ":" + chr(92)
         if all(os.path.isdir(os.path.join(root, d)) for d in ("apps", "videos", "wiistation42")):

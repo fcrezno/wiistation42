@@ -87,7 +87,11 @@ def wii_card():
     """The Wii card, found by what is on it: apps, videos and wiistation42
     all together. The camera card has DCIM and none of these, so it can never
     be picked by mistake. (The old test ran fsutil, which needs administrator
-    rights and quietly failed.)"""
+    rights and quietly failed.)
+    WS42_CARD (set by Studio, after you chose the card) wins over the search."""
+    chosen = os.environ.get("WS42_CARD")
+    if chosen and os.path.isdir(chosen):
+        return chosen
     for letter in "DEFGHIJKLMNOPQRSTUVWXYZ":
         root = letter + ":" + chr(92)
         if all(os.path.isdir(os.path.join(root, d))

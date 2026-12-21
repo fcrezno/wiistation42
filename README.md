@@ -23,6 +23,40 @@ browser, the drivers) is WiiMC's:
 
 Because WiiMC is GPL-3.0, **WiiStation 42 is GPL-3.0 too** (see `LICENSE`).
 
+## The easy way: WiiStation 42 Studio (Windows)
+
+Double-click **`WiiStation 42 Studio.bat`**. You need [Python 3](https://www.python.org/downloads/)
+(tick "Add to PATH") with Pillow (`py -m pip install pillow`), and FFmpeg (`winget install Gyan.FFmpeg`).
+
+**Station tab: your own TV station in four steps**
+
+1. **Add a show.** Type its name, then choose the video files or a folder. Studio converts them for the Wii
+   (640x480, Xvid + MP3, a key frame every 2 seconds, wide pictures keep their shape) into your video folder,
+   **one folder per show**. Episodes play in the order of their file names.
+2. **Add commercials.** Ads, trailers, station clips: anything short. They fill the breaks between programmes.
+3. **Make your channels.** A channel is a schedule: for each hour of the day, which show plays (the
+   FieldStation42 idea). Tick the shows, press a template (*Shows take turns*, *Same lineup every day*,
+   *Movie channel*, *One show all day*), then change any hour in the grid: Monday-Friday, Saturday, Sunday.
+   "In order" plays episode 1, 2, 3 ...; without it, episodes are random.
+4. **Send it to the Wii's SD card** (FAT32). New videos are copied, the channel files and the guide are
+   written, and every file is checked. Nothing on the card is deleted.
+
+**Channels tab:** make Wii Menu channels for your games with the channel maker
+([wiistation42-channels](https://github.com/fcrezno/wiistation42-channels), kept in the folder next to this one).
+
+How your video folder looks:
+
+```
+videos/
+  Cartoon A/            one folder per show
+    Cartoon A 01.avi
+    Cartoon A 02.avi
+  Movie Night/
+    Some Movie.avi
+  _breaks/              commercials (the _ keeps it out of the show list)
+    Ad 1.avi
+```
+
 ## What is in this repo
 
 | folder | what it is |

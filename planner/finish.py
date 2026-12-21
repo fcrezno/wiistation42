@@ -23,13 +23,18 @@ import server                   # noqa: E402
 import stations                 # noqa: E402
 
 STATIONS = os.path.join(os.path.dirname(HERE), "stations")
-APPS = os.path.join(os.path.dirname(HERE), "card", "apps")
+# the Homebrew Channel folders to put on the card: card/apps if you keep a staging copy,
+# else the apps folder of this repo (apps/wiistation42 with its meta.xml, icon and your boot.dol)
+APPS = next((p for p in (os.path.join(os.path.dirname(HERE), "card", "apps"),
+                         os.path.join(os.path.dirname(HERE), "apps")) if os.path.isdir(p)), None)
 
 
 def build_stations(card):
     """One channel file for each station file."""
     made = []
     for conf_path in sorted(glob.glob(os.path.join(STATIONS, "*.json"))):
+        if os.path.basename(conf_path) == "example.json":
+            continue                     # the example is for reading, not a channel
         conf = json.load(open(conf_path, encoding="utf-8"))
         content = conf.get("content_dir", os.path.join(card, "videos"))
         catalog = stations.Catalog(content, server.probe_length)
@@ -58,7 +63,7 @@ def build_guide(card, made):
 
 
 def copy_apps(card):
-    for app in os.listdir(APPS):
+    for app in (os.listdir(APPS) if APPS else []):
         src, dst = os.path.join(APPS, app), os.path.join(card, "apps", app)
         os.makedirs(dst, exist_ok=True)
         for f in os.listdir(src):
