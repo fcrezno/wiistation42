@@ -551,9 +551,14 @@ class Studio(tk.Tk):
         ttk.Label(fr, text="Subtitles (burned into the picture)").grid(row=3, column=0, sticky="w")
         sv = tk.StringVar(value=s_items[0][1])
         ttk.Combobox(fr, textvariable=sv, values=[n for _, n in s_items], state="readonly", width=60).grid(row=3, column=1, pady=4)
-        ttk.Label(fr, text="The Wii cannot turn subtitles on and off, so they become part of the picture. "
-                  "To change your mind later, add the show again with another choice.",
-                  style="Small.TLabel", wraplength=560).grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        keep = tk.BooleanVar(value=len(a_items) > 1)
+        if len(a_items) > 1:
+            ttk.Checkbutton(fr, text="Keep every audio track, so I can switch dub / original on the Wii "
+                            "(START menu: Switch audio)", variable=keep).grid(row=4, column=0, columnspan=2,
+                                                                              sticky="w", pady=(8, 0))
+        ttk.Label(fr, text="The audio chosen above plays first. Subtitles cannot be turned on and off on the "
+                  "Wii, so they become part of the picture; to change that later, add the show again.",
+                  style="Small.TLabel", wraplength=560).grid(row=5, column=0, columnspan=2, sticky="w", pady=(8, 0))
         result = {"v": None}
 
         def ok():
@@ -566,10 +571,12 @@ class Studio(tk.Tk):
                 opts += ["--subs", key]
             else:
                 opts += ["--subs", key[0]] + (["--subs-title", key[1]] if key[1] else [])
+            if keep.get() and len(a_items) > 1:
+                opts.append("--all-audio")
             result["v"] = opts
             dlg.destroy()
         row = ttk.Frame(fr)
-        row.grid(row=5, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        row.grid(row=6, column=0, columnspan=2, sticky="e", pady=(12, 0))
         ttk.Button(row, text="Cancel", command=dlg.destroy).pack(side="right")
         ttk.Button(row, text="Convert", command=ok).pack(side="right", padx=6)
         self.wait_window(dlg)
