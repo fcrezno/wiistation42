@@ -36,7 +36,7 @@ void TVOsdSetBooting(bool on);
 bool TVOsdBooting();
 
 // The station menu, opened with START while watching.
-enum { TVMENU_NONE = -1, TVMENU_TV, TVMENU_GUIDE, TVMENU_MEDIA, TVMENU_EXIT };
+enum { TVMENU_NONE = -1, TVMENU_TV, TVMENU_GUIDE, TVMENU_MEDIA, TVMENU_AUDIO, TVMENU_EXIT };
 
 // Pad thread: gives the menu this pass's buttons. True when the menu used
 // them (it was open, or START opened it), so nothing else acts on them.
