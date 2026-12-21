@@ -100,9 +100,19 @@ def wii_card():
     return None
 
 
+# Where the Wii finds the drive: "sd1" (the SD card, the default) or "usb1" (a USB hard drive).
+# The planner works in sd1:/ paths; they are changed only when a channel file is written.
+DEVICE = os.environ.get("WS42_WII_DEVICE", "sd1")
+
+
+def on_device(text):
+    """sd1:/ paths in a channel file, as the Wii must see them on the chosen drive."""
+    return text if DEVICE == "sd1" else text.replace("sd1:/", DEVICE + ":/")
+
+
 def write_lines(lines, name):
     """Writes a channel file beside the planner and, if it is there, on the card."""
-    text = "\n".join(lines) + "\n"
+    text = on_device("\n".join(lines) + "\n")
     card = wii_card()
     targets = [os.path.join(HERE, name)]
     if card:

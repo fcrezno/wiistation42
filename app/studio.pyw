@@ -363,7 +363,7 @@ class Studio(tk.Tk):
 
     # ------------------------------------------------------------ running tools
 
-    def run(self, args, cwd, title, done=None):
+    def run(self, args, cwd, title, done=None, extra_env=None):
         if self.busy:
             messagebox.showinfo("Busy", "Wait until the tool that is running stops.")
             return
@@ -373,7 +373,7 @@ class Studio(tk.Tk):
         def work():
             code = -1
             try:
-                p = subprocess.Popen([PY, "-u"] + args, cwd=cwd, env=tool_env(self.s),
+                p = subprocess.Popen([PY, "-u"] + args, cwd=cwd, env=dict(tool_env(self.s), **(extra_env or {})),
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                      encoding="utf-8", errors="replace",
                                      creationflags=subprocess.CREATE_NO_WINDOW)
@@ -447,17 +447,25 @@ class Studio(tk.Tk):
                       row=3, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
         # 4. the card
-        s4 = ttk.LabelFrame(f, text="4.  Send it to the Wii's SD card", padding=10)
+        s4 = ttk.LabelFrame(f, text="4.  Send it to the Wii's drive (SD card or USB hard drive)", padding=10)
         s4.grid(sticky="ew", pady=4)
         self.card_var = tk.StringVar()
         self.card_box = ttk.Combobox(s4, textvariable=self.card_var, state="readonly", width=60)
         self.card_box.grid(row=0, column=0, sticky="w")
         ttk.Button(s4, text="Look again", command=self.refresh_card).grid(row=0, column=1, padx=6)
-        ttk.Button(s4, text="Send to the card", command=self.send_to_card).grid(row=0, column=2)
+        ttk.Button(s4, text="Send to the drive", command=self.send_to_card).grid(row=0, column=2)
+        kind = ttk.Frame(s4)
+        kind.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Label(kind, text="On the Wii, this drive is").pack(side="left")
+        self.device = tk.StringVar(value="sd1")
+        ttk.Radiobutton(kind, text="the SD card (front slot)", value="sd1", variable=self.device).pack(side="left", padx=6)
+        ttk.Radiobutton(kind, text="a USB hard drive (back port)", value="usb1", variable=self.device).pack(side="left")
+        self.card_box.bind("<<ComboboxSelected>>", lambda e: self.guess_device())
         ttk.Label(s4, text="Copies new videos, writes the channel files and the guide, and checks that every file "
-                  "is there. Nothing on the card is deleted. Put boot.dol (the WiiStation 42 build) in "
-                  "apps/wiistation42 of this folder and it goes on the card too.",
-                  style="Small.TLabel", wraplength=760).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+                  "is there. Nothing on the drive is deleted. WiiStation 42 itself always starts from the SD card: "
+                  "put boot.dol (the WiiStation 42 build) in apps/wiistation42 of this folder and it goes on the "
+                  "drive with the right setting.",
+                  style="Small.TLabel", wraplength=760).grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
         ex = ttk.LabelFrame(f, text="Extras", padding=10)
         ex.grid(sticky="ew", pady=4)
@@ -639,10 +647,18 @@ class Studio(tk.Tk):
         self.card_box.configure(values=items)
         if found in self.card_roots:
             self.card_box.current(self.card_roots.index(found))
+            self.guess_device()
         elif not items:
             self.card_var.set("No drives found. Put the SD card in the reader, then press Look again.")
         else:
             self.card_var.set("Choose the Wii's SD card (FAT32) in this list")
+
+    def guess_device(self):
+        """A drive bigger than any SD card the Wii takes is a USB hard drive."""
+        i = self.card_box.current()
+        if 0 <= i < len(self.card_roots):
+            gb = next((d[3] for d in drives() if d[0] == self.card_roots[i]), 0)
+            self.device.set("usb1" if gb > 300 else "sd1")
 
     def send_to_card(self):
         i = self.card_box.current()
@@ -657,11 +673,12 @@ class Studio(tk.Tk):
             return
         if not self.station_files():
             return messagebox.showerror("Channels", "Make a channel first (step 3).")
-        if not messagebox.askyesno("Send", "Send your station to %s?\n\nIt adds the folders apps, videos and "
-                                   "wiistation42 and copies new videos. Nothing is deleted." % root):
+        where = {"sd1": "the SD card", "usb1": "a USB hard drive"}[self.device.get()]
+        if not messagebox.askyesno("Send", "Send your station to %s (on the Wii: %s)?\n\nIt adds the folders apps, "
+                                   "videos and wiistation42 and copies new videos. Nothing is deleted." % (root, where)):
             return
-        self.run([os.path.join(PLANNER, "send_to_card.py"), root], PLANNER, "send to the card " + root,
-                 lambda c: self.refresh_card())
+        self.run([os.path.join(PLANNER, "send_to_card.py"), root], PLANNER, "send to " + root,
+                 lambda c: self.refresh_card(), extra_env={"WS42_WII_DEVICE": self.device.get()})
 
     def open_builder(self):
         if self.server is None or self.server.poll() is not None:

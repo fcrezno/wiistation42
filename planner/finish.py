@@ -22,7 +22,8 @@ import guide_grid               # noqa: E402
 import server                   # noqa: E402
 import stations                 # noqa: E402
 
-STATIONS = os.path.join(os.path.dirname(HERE), "stations")
+# your station files: WS42_STATIONS, else the stations folder of this repo
+STATIONS = os.environ.get("WS42_STATIONS") or os.path.join(os.path.dirname(HERE), "stations")
 # the Homebrew Channel folders to put on the card: card/apps if you keep a staging copy,
 # else the apps folder of this repo (apps/wiistation42 with its meta.xml, icon and your boot.dol)
 APPS = next((p for p in (os.path.join(os.path.dirname(HERE), "card", "apps"),
@@ -67,13 +68,22 @@ def copy_apps(card):
         src, dst = os.path.join(APPS, app), os.path.join(card, "apps", app)
         os.makedirs(dst, exist_ok=True)
         for f in os.listdir(src):
+            if f == "meta.xml" and server.DEVICE != "sd1":
+                # the station is on a USB hard drive: WiiStation 42 must look there for its channels
+                text = open(os.path.join(src, f), encoding="utf-8").read()
+                for old in ("tv=sd1:/", "tv=sd:/"):
+                    text = text.replace(old, "tv=%s:/" % server.DEVICE)
+                open(os.path.join(dst, f), "w", encoding="utf-8").write(text)
+                continue
             shutil.copy2(os.path.join(src, f), os.path.join(dst, f))
         print(f"  {app}: {len(os.listdir(dst))} files")
     # the controls channel is made by make_controls.py and lives beside the planner
     for extra in ("channel9.txt",):
         here = os.path.join(HERE, extra)
         if os.path.isfile(here):
-            shutil.copy2(here, os.path.join(card, "wiistation42", extra))
+            text = open(here, encoding="utf-8").read()
+            open(os.path.join(card, "wiistation42", extra), "w", encoding="utf-8", newline="\r\n").write(
+                server.on_device(text))
             print(f"  {extra} copied")
 
 
@@ -84,8 +94,8 @@ def check(card):
         want = set()
         for line in open(ch, encoding="utf-8", errors="replace"):
             parts = line.strip().split(" ", 3)
-            if len(parts) == 4 and parts[3].startswith("sd1:/"):
-                want.add(parts[3][5:])        # "sd1:/" is five characters
+            if len(parts) == 4 and ":/" in parts[3][:6]:
+                want.add(parts[3].split(":/", 1)[1])   # sd1:/videos/... or usb1:/videos/...
         missing = [p for p in want if not os.path.isfile(os.path.join(card, p.replace("/", os.sep)))]
         bad += len(missing)
         print(f"  {os.path.basename(ch)}: {len(want)} different files, {len(missing)} missing")
